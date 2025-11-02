@@ -59,6 +59,16 @@ const routes = [
         name: 'profile',
         component: () => import('pages/ProfilePage.vue'),
       },
+      {
+        path: '/notifications',
+        name: 'notifications',
+        component: () => import('pages/notifications/NotificationsPage.vue'),
+      },
+      {
+        path: '/notification-settings',
+        name: 'notification-settings',
+        component: () => import('pages/notifications/NotificationSettingsPage.vue'),
+      },
     ],
   },
   {

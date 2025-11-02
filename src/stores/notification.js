@@ -1,100 +1,175 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { notificationsAPI } from 'src/api/notifications'
 
 export const useNotificationStore = defineStore('notification', () => {
   // State
   const notifications = ref([])
+  const unreadCount = ref(0)
+  const preferences = ref(null)
+  const loading = ref(false)
 
   // Getters
-  const unreadCount = computed(() => {
-    return notifications.value.filter((n) => !n.read).length
+  const unreadNotifications = computed(() => {
+    return notifications.value.filter((n) => !n.read)
+  })
+
+  const readNotifications = computed(() => {
+    return notifications.value.filter((n) => n.read)
   })
 
   const sortedNotifications = computed(() => {
     return [...notifications.value].sort((a, b) => {
-      return new Date(b.timestamp) - new Date(a.timestamp)
+      return new Date(b.created_at) - new Date(a.created_at)
     })
   })
 
   // Actions
-  function addNotification(notification) {
-    const newNotification = {
-      id: Date.now() + Math.random(), // Ensure unique ID
-      timestamp: new Date().toISOString(),
-      read: false,
-      ...notification,
-    }
-
-    notifications.value.unshift(newNotification)
-
-    // Keep only last 100 notifications
-    if (notifications.value.length > 100) {
-      notifications.value = notifications.value.slice(0, 100)
-    }
-
-    // Save to localStorage
-    saveToLocalStorage()
-  }
-
-  function markAsRead(notificationId) {
-    const notification = notifications.value.find((n) => n.id === notificationId)
-    if (notification && !notification.read) {
-      notification.read = true
-      saveToLocalStorage()
-    }
-  }
-
-  function markAllAsRead() {
-    notifications.value.forEach((n) => {
-      n.read = true
-    })
-    saveToLocalStorage()
-  }
-
-  function clearAll() {
-    notifications.value = []
-    saveToLocalStorage()
-  }
-
-  function removeNotification(notificationId) {
-    notifications.value = notifications.value.filter((n) => n.id !== notificationId)
-    saveToLocalStorage()
-  }
-
-  function saveToLocalStorage() {
+  async function fetchNotifications(params = {}) {
+    loading.value = true
     try {
-      localStorage.setItem('notifications', JSON.stringify(notifications.value))
+      const data = await notificationsAPI.getNotifications(params)
+      notifications.value = data
+      return { success: true, data }
     } catch (error) {
-      console.error('Failed to save notifications:', error)
-    }
-  }
-
-  function loadFromLocalStorage() {
-    try {
-      const stored = localStorage.getItem('notifications')
-      if (stored) {
-        notifications.value = JSON.parse(stored)
+      console.error('Failed to fetch notifications:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to fetch notifications',
       }
-    } catch (error) {
-      console.error('Failed to load notifications:', error)
+    } finally {
+      loading.value = false
     }
+  }
+
+  async function fetchUnreadCount() {
+    try {
+      const response = await notificationsAPI.getUnreadCount()
+      unreadCount.value = response.count
+      return { success: true, count: response.count }
+    } catch (error) {
+      console.error('Failed to fetch unread count:', error)
+      return { success: false }
+    }
+  }
+
+  async function markAsRead(notificationIds) {
+    try {
+      await notificationsAPI.markAsRead(notificationIds)
+
+      // Update local state
+      notificationIds.forEach((id) => {
+        const notification = notifications.value.find((n) => n.id === id)
+        if (notification) {
+          notification.read = true
+          notification.read_at = new Date().toISOString()
+        }
+      })
+
+      await fetchUnreadCount()
+      return { success: true }
+    } catch (error) {
+      console.error('Failed to mark as read:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to mark as read',
+      }
+    }
+  }
+
+  async function markAllAsRead() {
+    try {
+      await notificationsAPI.markAllAsRead()
+
+      // Update local state
+      notifications.value.forEach((n) => {
+        n.read = true
+        n.read_at = new Date().toISOString()
+      })
+
+      unreadCount.value = 0
+      return { success: true }
+    } catch (error) {
+      console.error('Failed to mark all as read:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to mark all as read',
+      }
+    }
+  }
+
+  async function deleteNotification(notificationId) {
+    try {
+      await notificationsAPI.deleteNotification(notificationId)
+
+      // Remove from local state
+      notifications.value = notifications.value.filter((n) => n.id !== notificationId)
+
+      await fetchUnreadCount()
+      return { success: true }
+    } catch (error) {
+      console.error('Failed to delete notification:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to delete notification',
+      }
+    }
+  }
+
+  async function fetchPreferences() {
+    loading.value = true
+    try {
+      const data = await notificationsAPI.getPreferences()
+      preferences.value = data
+      return { success: true, data }
+    } catch (error) {
+      console.error('Failed to fetch preferences:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to fetch preferences',
+      }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function updatePreferences(data) {
+    loading.value = true
+    try {
+      const updated = await notificationsAPI.updatePreferences(data)
+      preferences.value = updated
+      return { success: true, data: updated }
+    } catch (error) {
+      console.error('Failed to update preferences:', error)
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Failed to update preferences',
+      }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function addNotification(notification) {
+    // Add to beginning of array
+    notifications.value.unshift({
+      ...notification,
+      read: false,
+      created_at: new Date().toISOString(),
+    })
+
+    unreadCount.value++
   }
 
   function getNotificationIcon(type) {
     const icons = {
+      invitation: 'mail',
+      mention: 'alternate_email',
+      file_shared: 'cloud_upload',
+      role_changed: 'badge',
       user_joined: 'person_add',
-      file_uploaded: 'cloud_upload',
-      invitation_sent: 'mail',
-      invitation_accepted: 'check_circle',
-      role_created: 'badge',
-      role_updated: 'edit',
-      user_role_assigned: 'badge',
-      user_role_removed: 'remove_circle',
-      tenant_updated: 'business',
-      tenant_created: 'add_business',
-      user_activated: 'check_circle',
-      user_deactivated: 'block',
-      info: 'info',
+      system: 'info',
+      security: 'security',
       success: 'check_circle',
       warning: 'warning',
       error: 'error',
@@ -102,40 +177,32 @@ export const useNotificationStore = defineStore('notification', () => {
     return icons[type] || 'notifications'
   }
 
-  function getNotificationColor(type) {
+  function getNotificationColor(priority) {
     const colors = {
-      user_joined: 'primary',
-      file_uploaded: 'positive',
-      invitation_sent: 'info',
-      invitation_accepted: 'positive',
-      role_created: 'purple',
-      role_updated: 'orange',
-      user_role_assigned: 'primary',
-      user_role_removed: 'negative',
-      tenant_updated: 'blue',
-      tenant_created: 'positive',
-      user_activated: 'positive',
-      user_deactivated: 'negative',
-      info: 'info',
-      success: 'positive',
-      warning: 'warning',
-      error: 'negative',
+      low: 'grey',
+      normal: 'primary',
+      high: 'warning',
+      urgent: 'negative',
     }
-    return colors[type] || 'grey'
+    return colors[priority] || 'primary'
   }
-
-  // Load notifications on store creation
-  loadFromLocalStorage()
 
   return {
     notifications,
     unreadCount,
+    preferences,
+    loading,
+    unreadNotifications,
+    readNotifications,
     sortedNotifications,
-    addNotification,
+    fetchNotifications,
+    fetchUnreadCount,
     markAsRead,
     markAllAsRead,
-    clearAll,
-    removeNotification,
+    deleteNotification,
+    fetchPreferences,
+    updatePreferences,
+    addNotification,
     getNotificationIcon,
     getNotificationColor,
   }

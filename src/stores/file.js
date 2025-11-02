@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { fileAPI } from 'src/api/files'
 import websocketManager from 'src/utils/websocketManager'
 import { useTenantStore } from 'stores/tenant'
+import { sendNotification } from 'src/utils/notificationHelper'
+import { useAuthStore } from 'stores/auth'
 
 export const useFileStore = defineStore('file', () => {
   // State
@@ -10,6 +12,7 @@ export const useFileStore = defineStore('file', () => {
   const loading = ref(false)
   const uploading = ref(false)
   const uploadProgress = ref(0)
+  const authStore = useAuthStore()
 
   // Actions
   async function uploadFile(file, isPublic = false) {
@@ -25,7 +28,7 @@ export const useFileStore = defineStore('file', () => {
       const tenantStore = useTenantStore()
 
       if (websocketManager.isConnected.value && tenantStore.currentTenant) {
-        const sent = websocketManager.send(
+        websocketManager.send(
           'file_uploaded',
           {
             filename: fileData.original_filename,
@@ -33,13 +36,18 @@ export const useFileStore = defineStore('file', () => {
           },
           `tenant:${tenantStore.currentTenant.id}`,
         )
-        console.log('WebSocket message sent:', sent)
-      } else {
-        console.log('WebSocket not connected or no tenant:', {
-          connected: websocketManager.isConnected.value,
-          tenant: tenantStore.currentTenant,
-        })
       }
+
+      // Send notification to current user
+      await sendNotification({
+        userId: authStore.user?.id,
+        type: 'file_uploaded',
+        title: 'File Uploaded',
+        message: `Successfully uploaded ${fileData.original_filename}`,
+        actionUrl: '/files',
+        actionLabel: 'View Files',
+        priority: 'normal',
+      })
 
       return { success: true, file: fileData }
     } catch (error) {
