@@ -139,6 +139,15 @@
             <q-item-label>Profile</q-item-label>
           </q-item-section>
         </q-item>
+
+        <q-item clickable to="/tenant-settings">
+          <q-item-section avatar>
+            <q-icon name="settings" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Tenant Settings</q-item-label>
+          </q-item-section>
+        </q-item>
       </q-list>
     </q-drawer>
 
