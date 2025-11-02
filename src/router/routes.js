@@ -2,17 +2,80 @@ const routes = [
   {
     path: '/',
     component: () => import('layouts/MainLayout.vue'),
+    meta: { requiresAuth: true },
     children: [
-      { path: '', component: () => import('pages/IndexPage.vue') }
-    ]
+      {
+        path: '',
+        name: 'home',
+        redirect: '/dashboard',
+      },
+      {
+        path: 'dashboard',
+        name: 'dashboard',
+        component: () => import('pages/dashboard/IndexPage.vue'),
+      },
+      {
+        path: 'tenants',
+        name: 'tenants',
+        component: () => import('pages/tenant/TenantsPage.vue'),
+      },
+      {
+        path: 'users',
+        name: 'users',
+        component: () => import('pages/users/UsersPage.vue'),
+      },
+      {
+        path: 'roles',
+        name: 'roles',
+        component: () => import('pages/roles/RolesPage.vue'),
+      },
+      {
+        path: 'files',
+        name: 'files',
+        component: () => import('pages/files/FilesPage.vue'),
+      },
+      {
+        path: 'invitations',
+        name: 'invitations',
+        component: () => import('pages/invitations/InvitationsPage.vue'),
+      },
+      {
+        path: 'profile',
+        name: 'profile',
+        component: () => import('pages/ProfilePage.vue'),
+      },
+    ],
   },
-
-  // Always leave this as last one,
-  // but you can also remove it
+  {
+    path: '/auth',
+    component: () => import('layouts/AuthLayout.vue'),
+    children: [
+      {
+        path: 'login',
+        name: 'login',
+        component: () => import('pages/auth/LoginPage.vue'),
+      },
+      {
+        path: 'register',
+        name: 'register',
+        component: () => import('pages/auth/RegisterPage.vue'),
+      },
+      {
+        path: 'forgot-password',
+        name: 'forgot-password',
+        component: () => import('pages/auth/ForgotPasswordPage.vue'),
+      },
+      {
+        path: 'accept-invitation/:token',
+        name: 'accept-invitation',
+        component: () => import('pages/auth/AcceptInvitationPage.vue'),
+      },
+    ],
+  },
   {
     path: '/:catchAll(.*)*',
-    component: () => import('pages/ErrorNotFound.vue')
-  }
+    component: () => import('pages/ErrorNotFound.vue'),
+  },
 ]
 
 export default routes

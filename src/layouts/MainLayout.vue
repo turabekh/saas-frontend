@@ -2,41 +2,129 @@
   <q-layout view="lHh Lpr lFf">
     <q-header elevated>
       <q-toolbar>
-        <q-btn
-          flat
-          dense
-          round
-          icon="menu"
-          aria-label="Menu"
-          @click="toggleLeftDrawer"
-        />
+        <q-btn flat dense round icon="menu" aria-label="Menu" @click="uiStore.toggleLeftDrawer" />
 
         <q-toolbar-title>
-          Quasar App
+          {{ appName }}
         </q-toolbar-title>
 
-        <div>Quasar v{{ $q.version }}</div>
+        <!-- Tenant Selector Component -->
+        <tenant-selector />
+
+        <q-space />
+
+        <q-btn flat dense round icon="account_circle">
+          <q-menu>
+            <q-list style="min-width: 200px">
+              <q-item>
+                <q-item-section avatar>
+                  <q-avatar color="primary" text-color="white">
+                    {{ authStore.userInitials }}
+                  </q-avatar>
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label>{{ authStore.user?.username }}</q-item-label>
+                  <q-item-label caption>{{ authStore.user?.email }}</q-item-label>
+                </q-item-section>
+              </q-item>
+
+              <q-separator />
+
+              <q-item clickable v-close-popup @click="$router.push('/profile')">
+                <q-item-section avatar>
+                  <q-icon name="person" />
+                </q-item-section>
+                <q-item-section>Profile</q-item-section>
+              </q-item>
+
+              <q-item clickable v-close-popup @click="handleLogout">
+                <q-item-section avatar>
+                  <q-icon name="logout" />
+                </q-item-section>
+                <q-item-section>Logout</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
       </q-toolbar>
     </q-header>
 
-    <q-drawer
-      v-model="leftDrawerOpen"
-      show-if-above
-      bordered
-    >
+    <!-- In the q-drawer section, update the q-list: -->
+    <q-drawer v-model="uiStore.leftDrawerOpen" show-if-above bordered>
       <q-list>
-        <q-item-label
-          header
-        >
-          Essential Links
-        </q-item-label>
+        <q-item-label header>Navigation</q-item-label>
 
-        <EssentialLink
-          v-for="link in linksList"
-          :key="link.title"
-          v-bind="link"
-        />
+        <q-item clickable to="/dashboard">
+          <q-item-section avatar>
+            <q-icon name="dashboard" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Dashboard</q-item-label>
+          </q-item-section>
+        </q-item>
+
+        <q-separator />
+
+        <q-item-label header>Management</q-item-label>
+
+        <q-item clickable to="/tenants">
+          <q-item-section avatar>
+            <q-icon name="business" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Tenants</q-item-label>
+          </q-item-section>
+        </q-item>
+
+        <q-item clickable to="/users">
+          <q-item-section avatar>
+            <q-icon name="people" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Users</q-item-label>
+          </q-item-section>
+        </q-item>
+
+        <q-item clickable to="/roles">
+          <q-item-section avatar>
+            <q-icon name="badge" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Roles</q-item-label>
+          </q-item-section>
+        </q-item>
+
+        <q-separator />
+
+        <q-item-label header>Account</q-item-label>
+
+        <q-item clickable to="/profile">
+          <q-item-section avatar>
+            <q-icon name="person" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Profile</q-item-label>
+          </q-item-section>
+        </q-item>
       </q-list>
+
+      <q-item clickable to="/files">
+        <q-item-section avatar>
+          <q-icon name="cloud" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>Files</q-item-label>
+        </q-item-section>
+      </q-item>
+
+      <q-item clickable to="/invitations">
+        <q-item-section avatar>
+          <q-icon name="mail" />
+        </q-item-section>
+        <q-item-section>
+          <q-item-label>Invitations</q-item-label>
+        </q-item-section>
+      </q-item>
     </q-drawer>
 
     <q-page-container>
@@ -46,57 +134,29 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import EssentialLink from 'components/EssentialLink.vue'
+import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
+import { useAuthStore } from 'stores/auth'
+import { useTenantStore } from 'stores/tenant'
+import { useUIStore } from 'stores/ui'
+import TenantSelector from 'components/tenant/TenantSelector.vue'
 
-const linksList = [
-  {
-    title: 'Docs',
-    caption: 'quasar.dev',
-    icon: 'school',
-    link: 'https://quasar.dev'
-  },
-  {
-    title: 'Github',
-    caption: 'github.com/quasarframework',
-    icon: 'code',
-    link: 'https://github.com/quasarframework'
-  },
-  {
-    title: 'Discord Chat Channel',
-    caption: 'chat.quasar.dev',
-    icon: 'chat',
-    link: 'https://chat.quasar.dev'
-  },
-  {
-    title: 'Forum',
-    caption: 'forum.quasar.dev',
-    icon: 'record_voice_over',
-    link: 'https://forum.quasar.dev'
-  },
-  {
-    title: 'Twitter',
-    caption: '@quasarframework',
-    icon: 'rss_feed',
-    link: 'https://twitter.quasar.dev'
-  },
-  {
-    title: 'Facebook',
-    caption: '@QuasarFramework',
-    icon: 'public',
-    link: 'https://facebook.quasar.dev'
-  },
-  {
-    title: 'Quasar Awesome',
-    caption: 'Community Quasar projects',
-    icon: 'favorite',
-    link: 'https://awesome.quasar.dev'
-  }
-]
+const $q = useQuasar()
+const router = useRouter()
+const authStore = useAuthStore()
+const tenantStore = useTenantStore()
+const uiStore = useUIStore()
 
-const leftDrawerOpen = ref(false)
+const appName = import.meta.env.VITE_APP_NAME || 'MultiTenant SaaS'
 
-function toggleLeftDrawer () {
-  leftDrawerOpen.value = !leftDrawerOpen.value
+async function handleLogout() {
+  await authStore.logout()
+  tenantStore.clearTenant()
+  $q.notify({
+    type: 'positive',
+    message: 'Logged out successfully',
+    position: 'top',
+  })
+  router.push('/auth/login')
 }
 </script>
