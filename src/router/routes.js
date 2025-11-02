@@ -30,6 +30,11 @@ const routes = [
         component: () => import('pages/roles/RolesPage.vue'),
       },
       {
+        path: '/audit-logs',
+        name: 'audit-logs',
+        component: () => import('pages/audit/AuditLogsPage.vue'),
+      },
+      {
         path: '/permissions',
         name: 'permissions',
         component: () => import('pages/permissions/PermissionsPage.vue'),
