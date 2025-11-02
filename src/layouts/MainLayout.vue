@@ -100,6 +100,15 @@
           </q-item-section>
         </q-item>
 
+        <q-item clickable to="/permissions">
+          <q-item-section avatar>
+            <q-icon name="admin_panel_settings" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Permissions</q-item-label>
+          </q-item-section>
+        </q-item>
+
         <q-item clickable to="/files">
           <q-item-section avatar>
             <q-icon name="cloud" />
