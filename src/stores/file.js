@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { fileAPI } from 'src/api/files'
-import { useWebSocket } from 'src/composables/useWebSocket'
+import websocketManager from 'src/utils/websocketManager'
+import { useTenantStore } from 'stores/tenant'
 
 export const useFileStore = defineStore('file', () => {
   // State
@@ -21,11 +22,22 @@ export const useFileStore = defineStore('file', () => {
       uploadProgress.value = 100
 
       // Broadcast to WebSocket
-      const websocket = useWebSocket()
-      if (websocket.isConnected.value) {
-        websocket.send('file_uploaded', {
-          filename: fileData.original_filename,
-          file_id: fileData.id,
+      const tenantStore = useTenantStore()
+
+      if (websocketManager.isConnected.value && tenantStore.currentTenant) {
+        const sent = websocketManager.send(
+          'file_uploaded',
+          {
+            filename: fileData.original_filename,
+            file_id: fileData.id,
+          },
+          `tenant:${tenantStore.currentTenant.id}`,
+        )
+        console.log('WebSocket message sent:', sent)
+      } else {
+        console.log('WebSocket not connected or no tenant:', {
+          connected: websocketManager.isConnected.value,
+          tenant: tenantStore.currentTenant,
         })
       }
 

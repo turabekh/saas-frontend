@@ -1,34 +1,46 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 export const useNotificationStore = defineStore('notification', () => {
   // State
   const notifications = ref([])
-  const unreadCount = ref(0)
+
+  // Getters
+  const unreadCount = computed(() => {
+    return notifications.value.filter((n) => !n.read).length
+  })
+
+  const sortedNotifications = computed(() => {
+    return [...notifications.value].sort((a, b) => {
+      return new Date(b.timestamp) - new Date(a.timestamp)
+    })
+  })
 
   // Actions
   function addNotification(notification) {
     const newNotification = {
-      id: Date.now(),
+      id: Date.now() + Math.random(), // Ensure unique ID
       timestamp: new Date().toISOString(),
       read: false,
       ...notification,
     }
 
     notifications.value.unshift(newNotification)
-    unreadCount.value++
 
-    // Keep only last 50 notifications
-    if (notifications.value.length > 50) {
-      notifications.value = notifications.value.slice(0, 50)
+    // Keep only last 100 notifications
+    if (notifications.value.length > 100) {
+      notifications.value = notifications.value.slice(0, 100)
     }
+
+    // Save to localStorage
+    saveToLocalStorage()
   }
 
   function markAsRead(notificationId) {
     const notification = notifications.value.find((n) => n.id === notificationId)
     if (notification && !notification.read) {
       notification.read = true
-      unreadCount.value = Math.max(0, unreadCount.value - 1)
+      saveToLocalStorage()
     }
   }
 
@@ -36,12 +48,36 @@ export const useNotificationStore = defineStore('notification', () => {
     notifications.value.forEach((n) => {
       n.read = true
     })
-    unreadCount.value = 0
+    saveToLocalStorage()
   }
 
   function clearAll() {
     notifications.value = []
-    unreadCount.value = 0
+    saveToLocalStorage()
+  }
+
+  function removeNotification(notificationId) {
+    notifications.value = notifications.value.filter((n) => n.id !== notificationId)
+    saveToLocalStorage()
+  }
+
+  function saveToLocalStorage() {
+    try {
+      localStorage.setItem('notifications', JSON.stringify(notifications.value))
+    } catch (error) {
+      console.error('Failed to save notifications:', error)
+    }
+  }
+
+  function loadFromLocalStorage() {
+    try {
+      const stored = localStorage.getItem('notifications')
+      if (stored) {
+        notifications.value = JSON.parse(stored)
+      }
+    } catch (error) {
+      console.error('Failed to load notifications:', error)
+    }
   }
 
   function getNotificationIcon(type) {
@@ -49,9 +85,15 @@ export const useNotificationStore = defineStore('notification', () => {
       user_joined: 'person_add',
       file_uploaded: 'cloud_upload',
       invitation_sent: 'mail',
+      invitation_accepted: 'check_circle',
       role_created: 'badge',
+      role_updated: 'edit',
       user_role_assigned: 'badge',
+      user_role_removed: 'remove_circle',
       tenant_updated: 'business',
+      tenant_created: 'add_business',
+      user_activated: 'check_circle',
+      user_deactivated: 'block',
       info: 'info',
       success: 'check_circle',
       warning: 'warning',
@@ -65,9 +107,15 @@ export const useNotificationStore = defineStore('notification', () => {
       user_joined: 'primary',
       file_uploaded: 'positive',
       invitation_sent: 'info',
+      invitation_accepted: 'positive',
       role_created: 'purple',
-      user_role_assigned: 'orange',
+      role_updated: 'orange',
+      user_role_assigned: 'primary',
+      user_role_removed: 'negative',
       tenant_updated: 'blue',
+      tenant_created: 'positive',
+      user_activated: 'positive',
+      user_deactivated: 'negative',
       info: 'info',
       success: 'positive',
       warning: 'warning',
@@ -76,13 +124,18 @@ export const useNotificationStore = defineStore('notification', () => {
     return colors[type] || 'grey'
   }
 
+  // Load notifications on store creation
+  loadFromLocalStorage()
+
   return {
     notifications,
     unreadCount,
+    sortedNotifications,
     addNotification,
     markAsRead,
     markAllAsRead,
     clearAll,
+    removeNotification,
     getNotificationIcon,
     getNotificationColor,
   }

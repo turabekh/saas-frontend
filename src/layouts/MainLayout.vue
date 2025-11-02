@@ -14,7 +14,7 @@
         <q-space />
 
         <!-- Connection Status -->
-        <connection-status :is-connected="websocket.isConnected.value" class="q-mr-md" />
+        <connection-status class="q-mr-md" />
 
         <!-- Notification Bell -->
         <notification-bell class="q-mr-sm" />
@@ -146,7 +146,7 @@ import { useQuasar } from 'quasar'
 import { useAuthStore } from 'stores/auth'
 import { useTenantStore } from 'stores/tenant'
 import { useUIStore } from 'stores/ui'
-import { useWebSocket } from 'src/composables/useWebSocket'
+import websocketManager from 'src/utils/websocketManager'
 import TenantSelector from 'components/tenant/TenantSelector.vue'
 import NotificationBell from 'components/common/NotificationBell.vue'
 import ConnectionStatus from 'components/common/ConnectionStatus.vue'
@@ -156,20 +156,22 @@ const router = useRouter()
 const authStore = useAuthStore()
 const tenantStore = useTenantStore()
 const uiStore = useUIStore()
-const websocket = useWebSocket()
 
 const appName = import.meta.env.VITE_APP_NAME || 'MultiTenant SaaS'
 
 onMounted(() => {
+  // Initialize WebSocket manager with Quasar instance
+  websocketManager.initialize($q)
+
   // Connect to WebSocket when layout mounts
   if (authStore.isAuthenticated && tenantStore.hasTenant) {
-    websocket.connect()
+    websocketManager.connect()
   }
 })
 
 onUnmounted(() => {
   // Disconnect WebSocket when layout unmounts
-  websocket.disconnect()
+  websocketManager.disconnect()
 })
 
 // Watch for tenant changes and reconnect
@@ -178,16 +180,16 @@ watch(
   (newTenant, oldTenant) => {
     if (newTenant && newTenant.id !== oldTenant?.id) {
       // Reconnect with new tenant context
-      websocket.disconnect()
+      websocketManager.disconnect()
       setTimeout(() => {
-        websocket.connect()
+        websocketManager.connect()
       }, 500)
     }
   },
 )
 
 async function handleLogout() {
-  websocket.disconnect()
+  websocketManager.disconnect()
   await authStore.logout()
   tenantStore.clearTenant()
   $q.notify({
