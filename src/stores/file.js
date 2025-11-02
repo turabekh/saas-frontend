@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { fileAPI } from 'src/api/files'
+import { useWebSocket } from 'src/composables/useWebSocket'
 
 export const useFileStore = defineStore('file', () => {
   // State
@@ -18,6 +19,16 @@ export const useFileStore = defineStore('file', () => {
       const fileData = await fileAPI.uploadFile(file, isPublic)
       files.value.unshift(fileData)
       uploadProgress.value = 100
+
+      // Broadcast to WebSocket
+      const websocket = useWebSocket()
+      if (websocket.isConnected.value) {
+        websocket.send('file_uploaded', {
+          filename: fileData.original_filename,
+          file_id: fileData.id,
+        })
+      }
+
       return { success: true, file: fileData }
     } catch (error) {
       console.error('Failed to upload file:', error)

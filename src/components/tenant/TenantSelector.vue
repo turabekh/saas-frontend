@@ -64,6 +64,7 @@ const router = useRouter()
 const tenantStore = useTenantStore()
 
 onMounted(async () => {
+  // Fetch tenants if not already loaded
   if (tenantStore.tenants.length === 0) {
     await tenantStore.fetchTenants()
   }
@@ -84,7 +85,9 @@ async function handleSwitchTenant(tenant) {
       message: `Switched to ${tenant.name}`,
       timeout: 1000,
     })
-    router.push('/dashboard')
+
+    // Reload current page to refresh data for new tenant
+    router.go(0)
   } else {
     $q.notify({
       type: 'negative',

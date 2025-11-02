@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { api } from 'boot/axios'
+import { authAPI } from 'src/api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   // State
@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('access_token'))
   const refreshToken = ref(localStorage.getItem('refresh_token'))
   const loading = ref(false)
+  const initialized = ref(false)
 
   // Getters
   const isAuthenticated = computed(() => !!token.value && !!user.value)
@@ -21,8 +22,8 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials) {
     loading.value = true
     try {
-      const response = await api.post('/auth/login', credentials)
-      setTokens(response.data)
+      const tokens = await authAPI.login(credentials)
+      setTokens(tokens)
       await fetchUser()
       return { success: true }
     } catch (error) {
@@ -39,7 +40,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function register(data) {
     loading.value = true
     try {
-      await api.post('/auth/register', data)
+      await authAPI.register(data)
       // Auto-login after registration
       return await login({
         username: data.username,
@@ -57,23 +58,34 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchUser() {
-    if (!token.value) return
+    if (!token.value) {
+      initialized.value = true
+      return { success: false }
+    }
 
     try {
-      const response = await api.get('/auth/me')
-      user.value = response.data
+      user.value = await authAPI.getMe()
+      initialized.value = true
+      return { success: true }
     } catch (error) {
       console.error('Failed to fetch user:', error)
-      await logout()
+      // Only logout if it's an auth error (401)
+      if (error.response?.status === 401) {
+        await logout()
+      }
+      initialized.value = true
+      return { success: false }
     }
   }
 
-  async function updatePassword(currentPassword, newPassword) {
+  async function initialize() {
+    if (initialized.value) return
+    await fetchUser()
+  }
+
+  async function changePassword(currentPassword, newPassword) {
     try {
-      await api.post('/auth/password-change', {
-        current_password: currentPassword,
-        new_password: newPassword,
-      })
+      await authAPI.changePassword(currentPassword, newPassword)
       return { success: true }
     } catch (error) {
       return {
@@ -83,9 +95,33 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function updateEmail(newEmail, password) {
+    try {
+      user.value = await authAPI.updateEmail(newEmail, password)
+      return { success: true }
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Email update failed',
+      }
+    }
+  }
+
+  async function updateUsername(newUsername) {
+    try {
+      user.value = await authAPI.updateUsername(newUsername)
+      return { success: true }
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.detail || 'Username update failed',
+      }
+    }
+  }
+
   async function requestPasswordReset(email) {
     try {
-      await api.post('/auth/password-reset-request', { email })
+      await authAPI.requestPasswordReset(email)
       return { success: true }
     } catch (error) {
       return {
@@ -99,8 +135,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     token.value = null
     refreshToken.value = null
+    initialized.value = false
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
+    localStorage.removeItem('current_tenant')
   }
 
   function setTokens(tokens) {
@@ -110,16 +148,12 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('refresh_token', tokens.refresh_token)
   }
 
-  // Initialize user on store creation
-  if (token.value) {
-    fetchUser()
-  }
-
   return {
     // State
     user,
     token,
     loading,
+    initialized,
     // Getters
     isAuthenticated,
     isSuperAdmin,
@@ -129,8 +163,11 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     logout,
     fetchUser,
+    initialize,
     setTokens,
-    updatePassword,
+    changePassword,
+    updateEmail,
+    updateUsername,
     requestPasswordReset,
   }
 })

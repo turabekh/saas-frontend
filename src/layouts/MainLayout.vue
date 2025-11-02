@@ -13,6 +13,13 @@
 
         <q-space />
 
+        <!-- Connection Status -->
+        <connection-status :is-connected="websocket.isConnected.value" class="q-mr-md" />
+
+        <!-- Notification Bell -->
+        <notification-bell class="q-mr-sm" />
+
+        <!-- User Menu -->
         <q-btn flat dense round icon="account_circle">
           <q-menu>
             <q-list style="min-width: 200px">
@@ -49,7 +56,6 @@
       </q-toolbar>
     </q-header>
 
-    <!-- In the q-drawer section, update the q-list: -->
     <q-drawer v-model="uiStore.leftDrawerOpen" show-if-above bordered>
       <q-list>
         <q-item-label header>Navigation</q-item-label>
@@ -94,6 +100,24 @@
           </q-item-section>
         </q-item>
 
+        <q-item clickable to="/files">
+          <q-item-section avatar>
+            <q-icon name="cloud" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Files</q-item-label>
+          </q-item-section>
+        </q-item>
+
+        <q-item clickable to="/invitations">
+          <q-item-section avatar>
+            <q-icon name="mail" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>Invitations</q-item-label>
+          </q-item-section>
+        </q-item>
+
         <q-separator />
 
         <q-item-label header>Account</q-item-label>
@@ -107,24 +131,6 @@
           </q-item-section>
         </q-item>
       </q-list>
-
-      <q-item clickable to="/files">
-        <q-item-section avatar>
-          <q-icon name="cloud" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label>Files</q-item-label>
-        </q-item-section>
-      </q-item>
-
-      <q-item clickable to="/invitations">
-        <q-item-section avatar>
-          <q-icon name="mail" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label>Invitations</q-item-label>
-        </q-item-section>
-      </q-item>
     </q-drawer>
 
     <q-page-container>
@@ -134,22 +140,54 @@
 </template>
 
 <script setup>
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'stores/auth'
 import { useTenantStore } from 'stores/tenant'
 import { useUIStore } from 'stores/ui'
+import { useWebSocket } from 'src/composables/useWebSocket'
 import TenantSelector from 'components/tenant/TenantSelector.vue'
+import NotificationBell from 'components/common/NotificationBell.vue'
+import ConnectionStatus from 'components/common/ConnectionStatus.vue'
 
 const $q = useQuasar()
 const router = useRouter()
 const authStore = useAuthStore()
 const tenantStore = useTenantStore()
 const uiStore = useUIStore()
+const websocket = useWebSocket()
 
 const appName = import.meta.env.VITE_APP_NAME || 'MultiTenant SaaS'
 
+onMounted(() => {
+  // Connect to WebSocket when layout mounts
+  if (authStore.isAuthenticated && tenantStore.hasTenant) {
+    websocket.connect()
+  }
+})
+
+onUnmounted(() => {
+  // Disconnect WebSocket when layout unmounts
+  websocket.disconnect()
+})
+
+// Watch for tenant changes and reconnect
+watch(
+  () => tenantStore.currentTenant,
+  (newTenant, oldTenant) => {
+    if (newTenant && newTenant.id !== oldTenant?.id) {
+      // Reconnect with new tenant context
+      websocket.disconnect()
+      setTimeout(() => {
+        websocket.connect()
+      }, 500)
+    }
+  },
+)
+
 async function handleLogout() {
+  websocket.disconnect()
   await authStore.logout()
   tenantStore.clearTenant()
   $q.notify({

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { tenantAPI } from 'src/api/tenants'
+import { authAPI } from 'src/api/auth'
 import { useAuthStore } from './auth'
 
 export const useTenantStore = defineStore('tenant', () => {
@@ -16,10 +17,26 @@ export const useTenantStore = defineStore('tenant', () => {
 
   // Actions
   async function fetchTenants() {
+    const authStore = useAuthStore()
     loading.value = true
+
     try {
-      const data = await tenantAPI.getTenants()
+      let data
+      if (authStore.isSuperAdmin) {
+        // Superadmin can see all tenants
+        data = await tenantAPI.getAllTenants()
+      } else {
+        // Regular users see only their tenants
+        data = await tenantAPI.getMyTenants()
+      }
+
       tenants.value = data
+
+      // Auto-select first tenant if none selected and tenants exist
+      if (!currentTenant.value && data.length > 0) {
+        await switchTenant(data[0].id)
+      }
+
       return { success: true, data }
     } catch (error) {
       console.error('Failed to fetch tenants:', error)
@@ -52,18 +69,23 @@ export const useTenantStore = defineStore('tenant', () => {
   async function switchTenant(tenantId) {
     const authStore = useAuthStore()
     loading.value = true
+
     try {
-      const tokens = await tenantAPI.switchTenant(tenantId)
+      const tokens = await authAPI.switchTenant(tenantId)
       authStore.setTokens(tokens)
 
       // Set current tenant
-      const tenant = tenants.value.find((t) => t.id === tenantId)
-      currentTenant.value = tenant || null
+      let tenant = tenants.value.find((t) => t.id === tenantId)
+
+      if (!tenant) {
+        // Fetch tenant details if not in list
+        tenant = await tenantAPI.getTenant(tenantId)
+      }
+
+      currentTenant.value = tenant
 
       // Store in localStorage for persistence
-      if (tenant) {
-        localStorage.setItem('current_tenant', JSON.stringify(tenant))
-      }
+      localStorage.setItem('current_tenant', JSON.stringify(tenant))
 
       return { success: true }
     } catch (error) {
@@ -81,14 +103,17 @@ export const useTenantStore = defineStore('tenant', () => {
     loading.value = true
     try {
       const tenant = await tenantAPI.updateTenant(tenantId, data)
+
       const index = tenants.value.findIndex((t) => t.id === tenantId)
       if (index !== -1) {
         tenants.value[index] = tenant
       }
+
       if (currentTenant.value?.id === tenantId) {
         currentTenant.value = tenant
         localStorage.setItem('current_tenant', JSON.stringify(tenant))
       }
+
       return { success: true }
     } catch (error) {
       console.error('Failed to update tenant:', error)
@@ -106,10 +131,12 @@ export const useTenantStore = defineStore('tenant', () => {
     try {
       await tenantAPI.deleteTenant(tenantId)
       tenants.value = tenants.value.filter((t) => t.id !== tenantId)
+
       if (currentTenant.value?.id === tenantId) {
         currentTenant.value = null
         localStorage.removeItem('current_tenant')
       }
+
       return { success: true }
     } catch (error) {
       console.error('Failed to delete tenant:', error)
@@ -124,6 +151,7 @@ export const useTenantStore = defineStore('tenant', () => {
 
   function clearTenant() {
     currentTenant.value = null
+    tenants.value = []
     localStorage.removeItem('current_tenant')
   }
 
@@ -135,6 +163,7 @@ export const useTenantStore = defineStore('tenant', () => {
         currentTenant.value = JSON.parse(stored)
       } catch (e) {
         console.error('Failed to parse stored tenant:', e)
+        localStorage.removeItem('current_tenant')
       }
     }
   }

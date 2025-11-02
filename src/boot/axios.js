@@ -31,15 +31,26 @@ export default boot(({ app, router }) => {
     (response) => response,
     async (error) => {
       const authStore = useAuthStore()
+      const originalRequest = error.config
 
       // Handle 401 Unauthorized
-      if (error.response?.status === 401) {
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        originalRequest._retry = true
+
+        // Clear auth and redirect to login
         await authStore.logout()
-        router.push('/auth/login')
-        Notify.create({
-          type: 'negative',
-          message: 'Session expired. Please login again.',
-        })
+
+        // Only show notification if not already on login page
+        if (router.currentRoute.value.name !== 'login') {
+          Notify.create({
+            type: 'negative',
+            message: 'Session expired. Please login again.',
+          })
+          router.push({
+            name: 'login',
+            query: { redirect: router.currentRoute.value.fullPath },
+          })
+        }
       }
 
       // Handle 403 Forbidden

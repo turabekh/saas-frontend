@@ -80,11 +80,13 @@ import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'stores/auth'
+import { useTenantStore } from 'stores/tenant'
 
 const $q = useQuasar()
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const tenantStore = useTenantStore()
 
 // Form state
 const form = reactive({
@@ -105,6 +107,9 @@ async function handleLogin() {
       message: 'Login successful!',
       position: 'top',
     })
+
+    // Fetch user's tenants after successful login
+    await tenantStore.fetchTenants()
 
     // Redirect to intended page or dashboard
     const redirect = route.query.redirect || '/dashboard'
